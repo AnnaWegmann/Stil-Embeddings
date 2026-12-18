@@ -1,10 +1,10 @@
 #!/bin/bash
 #SBATCH --job-name=train_german
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:quadro_rtx_6000:1
+#SBATCH --gres=gpu:7g.79gb:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --time=12:00:00
+#SBATCH --time=16:00:00
 #SBATCH --output=logs/%x-%j.out
 
 # Fine-tunes one German style embedding and scores it on the dev sets.
