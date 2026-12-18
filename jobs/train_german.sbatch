@@ -9,11 +9,14 @@
 
 # Fine-tunes one German style embedding and scores it on the dev sets.
 # Usage: sbatch --export=ALL,MODEL=deepset/gbert-base,TOPIC_VARIABLE=cross_subreddit,SEED=106 jobs/train_german.sbatch
+# Add TRUST_REMOTE_CODE=1 for models that bring their own model code, e.g., EuroBERT/EuroBERT-210m.
 
 set -euo pipefail
 MODEL=${MODEL:-deepset/gbert-base}
 TOPIC_VARIABLE=${TOPIC_VARIABLE:-cross_subreddit}
 SEED=${SEED:-106}
+REMOTE_CODE_FLAG=""
+if [[ "${TRUST_REMOTE_CODE:-0}" == 1 ]]; then REMOTE_CODE_FLAG="--trust_remote_code"; fi
 
 ROOT=$(pwd)
 RUN="ger-${MODEL##*/}-${TOPIC_VARIABLE}-seed${SEED}-$(git rev-parse --short HEAD)-$(date +%Y%m%d-%H%M%S)"
@@ -25,4 +28,4 @@ export TOKENIZERS_PARALLELISM=false
 
 cd src/style_embed
 python train_german.py --model "$MODEL" --topic_variable "$TOPIC_VARIABLE" --seed "$SEED" \
-    --data_dir "$ROOT/Data/GerStyleEmbeddings" --run_dir "$ROOT/results/$RUN"
+    --data_dir "$ROOT/Data/GerStyleEmbeddings" --run_dir "$ROOT/results/$RUN" $REMOTE_CODE_FLAG

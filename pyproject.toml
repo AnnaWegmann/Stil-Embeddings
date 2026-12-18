@@ -5,7 +5,7 @@ description = "Style embeddings trained on contrastive authorship verification t
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "sentence-transformers==2.7.0",
-    "transformers==4.44.2",
+    "transformers==4.57.6",
     "torch==2.5.1",
     "numpy<2",
     "pandas",

@@ -38,7 +38,7 @@ class SentenceBertFineTuner:
 
     def __init__(self, train_filename, dev_filename, model_path='distilbert-base-nli-stsb-mean-tokens',
                  cache_folder=STRANFORMERS_CACHE, margin=MARGIN, loss=CONTRASTIVE_LOSS,
-                 evaluation_type=BINARY_EVALUATOR, debug=False, seed=SEED):
+                 evaluation_type=BINARY_EVALUATOR, debug=False, seed=SEED, trust_remote_code=False):
         """
 
         :param train_filename:
@@ -53,18 +53,22 @@ class SentenceBertFineTuner:
                     #   Creating a new one with MEAN pooling."
                     # --> calls _load_auto_model()
         :param save_dir:
+        :param trust_remote_code: set to True for models that bring their own model code on the
+            Hugging Face hub, e.g., 'EuroBERT/EuroBERT-210m'
         """
         # see also:
         # https://github.com/UKPLab/sentence-transformers/blob/master/examples/training/sts/training_stsbenchmark_continue_training.py
 
         logging.info(f"setting seed to {seed}")
         self.seed = seed
+        self.trust_remote_code = trust_remote_code
         set_global_seed(seed=self.seed, w_torch=True)
 
         if not debug:
             logging.info(f"Calling init from sentence-transformer which is throwing a warning when you use "
                          f"fine-tuning with a base model")
-            self.model = SentenceTransformer(model_path, cache_folder=cache_folder)
+            self.model = SentenceTransformer(model_path, cache_folder=cache_folder,
+                                             trust_remote_code=trust_remote_code)
             if model_path == ROBERTA_BASE:
                 # Roberta seems to be initialized with max seq length of 514 leading to errors in encoding
                 self.model.max_seq_length = 512
@@ -202,7 +206,7 @@ class SentenceBertFineTuner:
         del train_dataloader, val_examples  # train_dataset
 
         if load_best_model:
-            self.model = SentenceTransformer(self.save_dir)
+            self.model = SentenceTransformer(self.save_dir, trust_remote_code=self.trust_remote_code)
 
         return self.save_dir
 

@@ -59,7 +59,7 @@ def dev_scores(model, dev_files):
     return scores
 
 
-def main(model, topic_variable, seed, data_dir, run_dir):
+def main(model, topic_variable, seed, data_dir, run_dir, trust_remote_code=False):
     set_logging()
     os.makedirs(run_dir, exist_ok=True)
     train_file = task_file(data_dir, 'train', topic_variable)
@@ -73,7 +73,7 @@ def main(model, topic_variable, seed, data_dir, run_dir):
 
     tuner = SentenceBertFineTuner(model_path=model, train_filename=train_file, dev_filename=dev_files[topic_variable],
                                   loss=TRIPLET_LOSS, margin=MARGIN, evaluation_type=TRIPLET_EVALUATOR, seed=seed,
-                                  cache_folder=HF_HUB_CACHE)
+                                  cache_folder=HF_HUB_CACHE, trust_remote_code=trust_remote_code)
     tuner.model.max_seq_length = min(tuner.model.max_seq_length, 512)
     tuner.save_dir = os.path.join(run_dir, 'model')
     tuner.train(epochs=epochs, batch_size=BATCH_SIZE, load_best_model=True)
@@ -91,5 +91,7 @@ if __name__ == "__main__":
     parser.add_argument('--seed', required=True, type=int)
     parser.add_argument('--data_dir', required=True, help='folder with the GerStyleEmbeddings tsv files')
     parser.add_argument('--run_dir', required=True, help='folder for the trained model and metrics.json')
+    parser.add_argument('--trust_remote_code', action='store_true',
+                        help='needed for models that bring their own model code, e.g., EuroBERT/EuroBERT-210m')
     args = parser.parse_args()
-    main(args.model, args.topic_variable, args.seed, args.data_dir, args.run_dir)
+    main(args.model, args.topic_variable, args.seed, args.data_dir, args.run_dir, args.trust_remote_code)
