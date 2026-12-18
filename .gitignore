@@ -8,3 +8,8 @@ __pycache__
 output/*
 .*
 /Data/Models/
+
+# German training runs
+Data/GerStyleEmbeddings/
+logs/
+results/

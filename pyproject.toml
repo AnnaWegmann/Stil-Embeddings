@@ -1,0 +1,21 @@
+[project]
+name = "style-embeddings"
+version = "0.1.0"
+description = "Style embeddings trained on contrastive authorship verification tasks."
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "sentence-transformers==2.7.0",
+    "transformers==4.44.2",
+    "torch==2.5.1",
+    "numpy<2",
+    "pandas",
+    "scikit-learn",
+    "scipy",
+    "memory-profiler",
+    "psutil",
+    "matplotlib",
+    "seaborn",
+]
+
+[tool.uv]
+package = false

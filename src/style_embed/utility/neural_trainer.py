@@ -80,6 +80,8 @@ class SentenceBertFineTuner:
             topic_proxy = "topic-sub"
         elif "variable-conversation" in self.dev_filename and "variable-conversation" in self.train_filename:
             topic_proxy = "topic-conv"
+        elif "variable-cross_subreddit" in self.dev_filename and "variable-cross_subreddit" in self.train_filename:
+            topic_proxy = "topic-cross-sub"
         else:
             raise ValueError("topic proxy was not uniquely identifiable from train path {} and dev path {} "
                              .format(self.train_filename, self.dev_filename))
@@ -225,7 +227,7 @@ class SentenceBertFineTuner:
         :param as_float: whether label should be saved as float ... (necessary for cosine loss)
         :return:
         """
-        from convokit_generator import ANCHOR_COL, U1_COL, U2_COL, SAME_AUTHOR_AU1_COL
+        from global_const import ANCHOR_COL, U1_COL, U2_COL, SAME_AUTHOR_AU1_COL
         train_examples = []
         task_data = pd.read_csv(task_filename, sep='\t',
                                 dtype={ANCHOR_COL: str, U1_COL: str, U2_COL: str,
