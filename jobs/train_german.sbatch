@@ -9,7 +9,7 @@
 
 # Fine-tunes one German style embedding and scores it on the dev sets.
 # Usage: sbatch --export=ALL,MODEL=deepset/gbert-base,TOPIC_VARIABLE=cross_subreddit,SEED=106 jobs/train_german.sbatch
-# SETTINGS chooses the loss and training settings (paper, eurobert_card or msr; default paper).
+# SETTINGS chooses the optimizer settings (paper, eurobert_card or msr_learning_rate; default paper).
 # Add TRUST_REMOTE_CODE=1 for models that bring their own model code, e.g., EuroBERT/EuroBERT-210m.
 
 set -euo pipefail

@@ -10,8 +10,6 @@ TRIPLET_LOSS = "triplet"
 CONTRASTIVE_ONLINE_LOSS = "contrastive-online"
 CONTRASTIVE_LOSS = "contrastive"
 COSINE_LOSS = "cosine"
-# contrastive loss where the other texts in the batch serve as additional different-author texts
-IN_BATCH_NEGATIVES_LOSS = "in-batch-negatives"
 
 # considered models keywords
 BERT_CASED_BASE_MODEL = "bert-base-cased"
@@ -33,7 +31,6 @@ WEIGHT_DECAY = 0.01
 LEARNING_RATE = 0.00002  # default was 5e-5
 EVALUATION_STEPS = 0  # 2100  # 500
 MARGIN = 0.5
-TEMPERATURE = 0.1  # for the in-batch-negatives loss
 ADAM_BETAS = (0.9, 0.999)
 EVALUATION_STRATEGY = "epoch"
 OUTPUT_LABELS = 2  # The number of output labels--2 for binary classification.; 2 if not regression

@@ -23,8 +23,8 @@ from global_const import SUBREDDIT_U2_COL, SUBREDDIT_U1_COL, SUBREDDIT_A_COL, CO
 import sys, os
 sys.path.append(os.path.join('', 'utility'))
 from training_const import TRIPLET_EVALUATOR, BINARY_EVALUATOR, TRIPLET_LOSS, CONTRASTIVE_ONLINE_LOSS, \
-    CONTRASTIVE_LOSS, COSINE_LOSS, IN_BATCH_NEGATIVES_LOSS, UNCASED_TOKENIZER, BATCH_SIZE, EVAL_BATCH_SIZE, EPOCHS, WARMUP_STEPS, LEARNING_RATE,\
-    EVALUATION_STEPS, MARGIN, EPS, ROBERTA_BASE, WEIGHT_DECAY, ADAM_BETAS, TEMPERATURE
+    CONTRASTIVE_LOSS, COSINE_LOSS, UNCASED_TOKENIZER, BATCH_SIZE, EVAL_BATCH_SIZE, EPOCHS, WARMUP_STEPS, LEARNING_RATE,\
+    EVALUATION_STEPS, MARGIN, EPS, ROBERTA_BASE, WEIGHT_DECAY, ADAM_BETAS
 
 # Typing
 InputDataClass = NewType("InputDataClass", Any)
@@ -95,7 +95,7 @@ class SentenceBertFineTuner:
         if loss == CONTRASTIVE_LOSS or loss == CONTRASTIVE_ONLINE_LOSS or loss == TRIPLET_LOSS:
             loss_param = "loss-{}-margin-{}".format(loss, margin)
             self.margin = margin
-        elif loss in [COSINE_LOSS, IN_BATCH_NEGATIVES_LOSS]:  # , SOFTMAX_LOSS
+        elif loss in [COSINE_LOSS]:  # , SOFTMAX_LOSS
             loss_param = "loss-{}".format(loss)
         else:
             raise ValueError("Given loss function keyword {} not expected ...".format(loss))
@@ -156,11 +156,6 @@ class SentenceBertFineTuner:
         elif self.loss == TRIPLET_LOSS:
             train_loss = losses.TripletLoss(model=self.model, triplet_margin=self.margin,
                                             distance_metric=losses.TripletDistanceMetric.COSINE)
-        elif self.loss == IN_BATCH_NEGATIVES_LOSS:
-            # the cached version computes the embeddings in mini batches, which allows large batch sizes
-            train_loss = losses.CachedMultipleNegativesRankingLoss(model=self.model, scale=1 / TEMPERATURE,
-                                                                   similarity_fct=util.cos_sim,
-                                                                   mini_batch_size=64)
         else:
             raise ValueError("Given loss function keyword {} not expected ...".format(self.loss))
 
@@ -260,7 +255,7 @@ class SentenceBertFineTuner:
                 au1_label = int(row[SAME_AUTHOR_AU1_COL])
                 au2_label = int(1 - row[SAME_AUTHOR_AU1_COL])
 
-            if (loss not in [TRIPLET_LOSS, IN_BATCH_NEGATIVES_LOSS] and not is_eval_task) or \
+            if (loss != TRIPLET_LOSS and not is_eval_task) or \
                     (evaluation_type == BINARY_EVALUATOR and is_eval_task):
                 # PAIR LOSS on train data or BINARY EVALUATOR on dev data
                 # contrastive expects: ['This is a positive pair', 'Where the distance will be minimized'], label=1
