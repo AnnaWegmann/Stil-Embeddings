@@ -6,7 +6,7 @@
             --data_dir ../../Data/GerStyleEmbeddings --run_dir ../../results/my-run
 
     The loss, batch size, epochs and data are always those of the paper's best setup. --settings changes
-    optimizer settings only, see SETTINGS.
+    optimizer settings only, see SETTINGS, and --learning_rate sets a different learning rate.
 
     With the environment variable SMOKE=1 it only uses the first rows of each file and one epoch.
 """
@@ -25,7 +25,7 @@ from global_const import set_logging
 
 sys.path.append('utility')
 from neural_trainer import SentenceBertFineTuner
-from training_const import TRIPLET_LOSS, TRIPLET_EVALUATOR, MARGIN
+from training_const import TRIPLET_LOSS, TRIPLET_EVALUATOR, MARGIN, LEARNING_RATE
 from evaluation_metrics import calc_triple_acc_score
 
 TOPIC_VARIABLES = ['cross_subreddit', 'subreddit', 'random']
@@ -34,9 +34,6 @@ SETTINGS = {
     'paper': dict(),
     # suggested on the EuroBERT model card
     'eurobert_card': dict(learning_rate=3.6e-5, eps=1e-5, weight_decay=0.1, betas=(0.9, 0.95)),
-    # learning rate of the multilingual style representation (MSR) paper, Kim et al. 2025,
-    # https://arxiv.org/abs/2509.16531
-    'msr_learning_rate': dict(learning_rate=1e-4),
 }
 SMOKE_TRAIN_ROWS = 2048
 SMOKE_DEV_ROWS = 200
@@ -70,12 +67,15 @@ def dev_scores(model, dev_files):
     return scores
 
 
-def main(model, topic_variable, seed, data_dir, run_dir, settings='paper', trust_remote_code=False):
+def main(model, topic_variable, seed, data_dir, run_dir, settings='paper', learning_rate=None,
+         trust_remote_code=False):
     set_logging()
     os.makedirs(run_dir, exist_ok=True)
     train_file = task_file(data_dir, 'train', topic_variable)
     dev_files = {variable: task_file(data_dir, 'dev', variable) for variable in TOPIC_VARIABLES}
     train_settings = dict(SETTINGS[settings])
+    if learning_rate:
+        train_settings['learning_rate'] = learning_rate
     if os.environ.get('SMOKE') == '1':
         train_file = first_rows(train_file, SMOKE_TRAIN_ROWS, run_dir)
         dev_files = {variable: first_rows(dev_file, SMOKE_DEV_ROWS, run_dir)
@@ -89,7 +89,8 @@ def main(model, topic_variable, seed, data_dir, run_dir, settings='paper', trust
     tuner.save_dir = os.path.join(run_dir, 'model')
     tuner.train(load_best_model=True, **train_settings)
 
-    metrics = {'model': model, 'topic_variable': topic_variable, 'settings': settings, 'seed': seed,
+    metrics = {'model': model, 'topic_variable': topic_variable, 'settings': settings,
+               'learning_rate': train_settings.get('learning_rate', LEARNING_RATE), 'seed': seed,
                'dev': dev_scores(tuner.model, dev_files)}
     with open(os.path.join(run_dir, 'metrics.json'), 'w') as metrics_file:
         json.dump(metrics, metrics_file, indent=2)
@@ -104,8 +105,9 @@ if __name__ == "__main__":
     parser.add_argument('--data_dir', required=True, help='folder with the GerStyleEmbeddings tsv files')
     parser.add_argument('--run_dir', required=True, help='folder for the trained model and metrics.json')
     parser.add_argument('--settings', default='paper', choices=list(SETTINGS), help='optimizer settings')
+    parser.add_argument('--learning_rate', type=float, help='replaces the learning rate of the settings')
     parser.add_argument('--trust_remote_code', action='store_true',
                         help='needed for models that bring their own model code, e.g., EuroBERT/EuroBERT-210m')
     args = parser.parse_args()
     main(args.model, args.topic_variable, args.seed, args.data_dir, args.run_dir, args.settings,
-         args.trust_remote_code)
+         args.learning_rate, args.trust_remote_code)
