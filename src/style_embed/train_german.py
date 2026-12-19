@@ -1,10 +1,11 @@
 """
-    Fine-tune a style embedding on the German GerStyleEmbeddings tasks with the best setup of the paper
-    (triplet loss, margin 0.5, batch size 8, 4 epochs) and score it on the three dev sets.
+    Fine-tune a style embedding on the German GerStyleEmbeddings tasks and score it on the three dev sets.
 
     Run from src/style_embed:
         python train_german.py --model deepset/gbert-base --topic_variable cross_subreddit --seed 106 \
             --data_dir ../../Data/GerStyleEmbeddings --run_dir ../../results/my-run
+
+    --settings chooses the loss and training settings, see SETTINGS. The default is the best setup of the paper.
 
     With the environment variable SMOKE=1 it only uses the first rows of each file and one epoch.
 """
@@ -23,11 +24,20 @@ from global_const import set_logging
 
 sys.path.append('utility')
 from neural_trainer import SentenceBertFineTuner
-from training_const import TRIPLET_LOSS, TRIPLET_EVALUATOR, MARGIN, EPOCHS, BATCH_SIZE
+from training_const import TRIPLET_LOSS, IN_BATCH_NEGATIVES_LOSS, TRIPLET_EVALUATOR, MARGIN
 from evaluation_metrics import calc_triple_acc_score
 
 TOPIC_VARIABLES = ['cross_subreddit', 'subreddit', 'random']
-SMOKE_TRAIN_ROWS = 800
+SETTINGS = {
+    # best setup of the paper: triplet loss with margin 0.5, batch size 8, 4 epochs, learning rate 2e-5
+    'paper': dict(loss=TRIPLET_LOSS),
+    # the paper's setup with the optimizer settings suggested on the EuroBERT model card
+    'eurobert_card': dict(loss=TRIPLET_LOSS, learning_rate=3.6e-5, eps=1e-5, weight_decay=0.1, betas=(0.9, 0.95)),
+    # loss, batch size, epochs and learning rate of the multilingual style representation (MSR) paper,
+    # Kim et al. 2025, https://arxiv.org/abs/2509.16531
+    'msr': dict(loss=IN_BATCH_NEGATIVES_LOSS, batch_size=1024, epochs=5, learning_rate=1e-4),
+}
+SMOKE_TRAIN_ROWS = 2048
 SMOKE_DEV_ROWS = 200
 
 
@@ -59,26 +69,28 @@ def dev_scores(model, dev_files):
     return scores
 
 
-def main(model, topic_variable, seed, data_dir, run_dir, trust_remote_code=False):
+def main(model, topic_variable, seed, data_dir, run_dir, settings='paper', trust_remote_code=False):
     set_logging()
     os.makedirs(run_dir, exist_ok=True)
     train_file = task_file(data_dir, 'train', topic_variable)
     dev_files = {variable: task_file(data_dir, 'dev', variable) for variable in TOPIC_VARIABLES}
-    epochs = EPOCHS
+    train_settings = dict(SETTINGS[settings])
+    loss = train_settings.pop('loss')
     if os.environ.get('SMOKE') == '1':
         train_file = first_rows(train_file, SMOKE_TRAIN_ROWS, run_dir)
         dev_files = {variable: first_rows(dev_file, SMOKE_DEV_ROWS, run_dir)
                      for variable, dev_file in dev_files.items()}
-        epochs = 1
+        train_settings['epochs'] = 1
 
     tuner = SentenceBertFineTuner(model_path=model, train_filename=train_file, dev_filename=dev_files[topic_variable],
-                                  loss=TRIPLET_LOSS, margin=MARGIN, evaluation_type=TRIPLET_EVALUATOR, seed=seed,
+                                  loss=loss, margin=MARGIN, evaluation_type=TRIPLET_EVALUATOR, seed=seed,
                                   cache_folder=HF_HUB_CACHE, trust_remote_code=trust_remote_code)
     tuner.model.max_seq_length = min(tuner.model.max_seq_length, 512)
     tuner.save_dir = os.path.join(run_dir, 'model')
-    tuner.train(epochs=epochs, batch_size=BATCH_SIZE, load_best_model=True)
+    tuner.train(load_best_model=True, **train_settings)
 
-    metrics = {'model': model, 'topic_variable': topic_variable, 'seed': seed, 'dev': dev_scores(tuner.model, dev_files)}
+    metrics = {'model': model, 'topic_variable': topic_variable, 'settings': settings, 'seed': seed,
+               'dev': dev_scores(tuner.model, dev_files)}
     with open(os.path.join(run_dir, 'metrics.json'), 'w') as metrics_file:
         json.dump(metrics, metrics_file, indent=2)
 
@@ -91,7 +103,9 @@ if __name__ == "__main__":
     parser.add_argument('--seed', required=True, type=int)
     parser.add_argument('--data_dir', required=True, help='folder with the GerStyleEmbeddings tsv files')
     parser.add_argument('--run_dir', required=True, help='folder for the trained model and metrics.json')
+    parser.add_argument('--settings', default='paper', choices=list(SETTINGS), help='loss and training settings')
     parser.add_argument('--trust_remote_code', action='store_true',
                         help='needed for models that bring their own model code, e.g., EuroBERT/EuroBERT-210m')
     args = parser.parse_args()
-    main(args.model, args.topic_variable, args.seed, args.data_dir, args.run_dir, args.trust_remote_code)
+    main(args.model, args.topic_variable, args.seed, args.data_dir, args.run_dir, args.settings,
+         args.trust_remote_code)
